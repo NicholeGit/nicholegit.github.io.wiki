@@ -29,7 +29,7 @@ tag为“index”为索引，可以设置多个索引，然后按顺序给结构
 ******************************************
 #### TCP
 - server
-	1. 	TCPServer创建
+	1. TCPServer创建
 ```go```
     m.server = &network.TCPServer{
                 Addr:            ":8000",
@@ -38,15 +38,15 @@ tag为“index”为索引，可以设置多个索引，然后按顺序给结构
                 NewAgent:        newAgent,
 	}
 ```
-	1. newAgent创建每个链接的实例,必须实现以下接口
+	2. newAgent创建每个链接的实例,必须实现以下接口
 ```go```
     type Agent interface {
 			Run()
 			OnClose()
 	}
 ```
-	1. 需要调用m.server.Start()来运行，会调用agent.Run() 
-	1. Run必须是一个for在里面做消息循环
+	3. 需要调用m.server.Start()来运行，会调用agent.Run() 
+	4. Run必须是一个for在里面做消息循环
 ```go```
     func (a *Agent) Run() {
             for {
