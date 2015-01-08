@@ -7,7 +7,7 @@
 |[link](https://github.com/funny/link)|这是一个简易的Go语言网络库，它专注于解决基于消息包的长连接通讯需求。<br>它内置了类似于Erlang的{packet: N}那样的分包协议，同时也支持自定义的分包协议。<br>但是它并不限制请求和响应消息中的编码和解码格式。<br>这个库中还提供了Session管理和广播等功能，可加速您的开发效率。|
 |[sync](https://github.com/funny/sync) |这个包用来在开发调试期，帮助排查程序中的死锁情况。（golang1.4出现问题无法取得goroutine id）|
 |[GoRealtimeWeb](https://github.com/SimonWaldherr/GoRealtimeWeb)|实时web应用程序示例<br>实例包括: <br>1.server-snet events<br>2.Long Polling <br>3.Websocket|
-|[Pool](https://github.com/fatih/pool) |Go 语言实现的网络连接池<br> == `conn.go`重新包装了`net.Conn`为`poolConn`为了修改`net.Conn`中的`Close()`行为== <br>可以根据这个这个例子来实现“池”只需要修改`poolConn`和`channelPool` 中的`net.Conn`|
+|[Pool](https://github.com/fatih/pool) |Go 语言实现的网络连接池<br>`conn.go`重新包装了`net.Conn`为`poolConn`为了修改`net.Conn`中的`Close()`行为<br>可以根据这个这个例子来实现“池”只需要修改`poolConn`和`channelPool` 中的`net.Conn`|
 
 
 
