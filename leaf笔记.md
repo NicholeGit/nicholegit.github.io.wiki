@@ -120,7 +120,8 @@ tag为“index”为索引，可以设置多个索引（每个索引之间相互
 	1. 与server使用差不多，但是内部实现的时候多了一个dial（主动链接服务器）。
 
 ******************************************
-#### 作为一个Module必须实现这个接口，然后每个module都会作为一个goroutine运行
+#### Module
+作为一个Module必须实现这个接口，然后每个module都会作为一个goroutine运行
 ```go```
     type Module interface {
             OnInit()
@@ -128,6 +129,23 @@ tag为“index”为索引，可以设置多个索引（每个索引之间相互
             Run(closeSig chan bool)
         }
 ```
+```go```
+type Skeleton struct {
+	GoLen              int
+	TimerDispatcherLen int
+	ChanRPCServer      *chanrpc.Server
+	g                  *g.Go
+	dispatcher         *timer.Dispatcher
+	server             *chanrpc.Server
+}
+```
+
+chanrpcserver 是外面传进来的。用于其他模块和它通讯的。
+skeleton 管理了 leaf 的各个组建，但是实际上，某个模块可能值需要其中一个组建。这时候就可以设置 GoLen = 0 表示不用 Go，设置 TimerDispatcherLen = 0 表示不用 timer 设置 ChanRPCServer = nil 表示不用chanrpcserver
+ChanRPCServer 和 server 是同一个东西。
+server 内部使用。
+
+
 #### 通过这样来建立channel来进行传值
 - callrouter 是用于 goroutine 之间通讯。函数可以多参数返回 比如
 ```go```
@@ -168,10 +186,6 @@ tag为“index”为索引，可以设置多个索引（每个索引之间相互
 ```
 
 
-chanrpcserver 是外面传进来的。用于其他模块和它通讯的。
-skeleton 管理了 leaf 的各个组建，但是实际上，某个模块可能值需要其中一个组建。这时候就可以设置 GoLen = 0 表示不用 Go，设置 TimerDispatcherLen = 0 表示不用 timer 设置 ChanRPCServer = nil 表示不用chanrpcserver
-ChanRPCServer 和 server 是同一个东西。
-server 内部使用。
 
 
 
