@@ -164,7 +164,7 @@ func (m *Module)Run(closeSig chan bool) {
 ```
 #### chanrpc
 用于 goroutine 之间通讯。channel的rpc操作
-- 常用函数
+- 使用方式
 ```go```
 func Example() {
 	s := chanrpc.NewServer(10)
@@ -174,28 +174,23 @@ func Example() {
 
 	// goroutine 1
 	go func() {
-
+		//注册
 		s.Register("f0", func(args []interface{}) {
-
 		})
-
 		s.Register("f1", func(args []interface{}) interface{} {
 			return 1
 		})
-
 		s.Register("fn", func(args []interface{}) []interface{} {
 			return []interface{}{1, 2, 3}
 		})
-
 		s.Register("add", func(args []interface{}) interface{} {
 			n1 := args[0].(int)
 			n2 := args[1].(int)
 			return n1 + n2
 		})
-
 		wg.Done()
-
 		for {
+			//一般是在主goroutine中处理rpc请求
 			err := s.Exec(<-s.ChanCall)
 			if err != nil {
 				fmt.Println(err)
@@ -208,28 +203,25 @@ func Example() {
 
 	// goroutine 2
 	go func() {
+		// 申请客户端
 		c := s.Open(10)
-
-		// sync
+		// sync 同步调用
 		err := c.Call0("f0")
 		if err != nil {
 			fmt.Println(err)
 		}
-
 		r1, err := c.Call1("f1")
 		if err != nil {
 			fmt.Println(err)
 		} else {
 			fmt.Println(r1)
 		}
-
 		rn, err := c.CallN("fn")
 		if err != nil {
 			fmt.Println(err)
 		} else {
 			fmt.Println(rn[0], rn[1], rn[2])
 		}
-
 		ra, err := c.Call1("add", 1, 2)
 		if err != nil {
 			fmt.Println(err)
@@ -237,13 +229,12 @@ func Example() {
 			fmt.Println(ra)
 		}
 
-		// asyn
+		// asyn 异步调用
 		c.AsynCall("f0", func(err error) {
 			if err != nil {
 				fmt.Println(err)
 			}
 		})
-
 		c.AsynCall("f1", func(ret interface{}, err error) {
 			if err != nil {
 				fmt.Println(err)
@@ -251,7 +242,6 @@ func Example() {
 				fmt.Println(ret)
 			}
 		})
-
 		c.AsynCall("fn", func(ret []interface{}, err error) {
 			if err != nil {
 				fmt.Println(err)
@@ -259,7 +249,6 @@ func Example() {
 				fmt.Println(ret[0], ret[1], ret[2])
 			}
 		})
-
 		c.AsynCall("add", 1, 2, func(ret interface{}, err error) {
 			if err != nil {
 				fmt.Println(err)
@@ -267,7 +256,7 @@ func Example() {
 				fmt.Println(ret)
 			}
 		})
-
+		// 异步调用完成后处理回调函数，一般在clinet的goroutine中运行
 		c.Cb(<-c.ChanAsynRet)
 		c.Cb(<-c.ChanAsynRet)
 		c.Cb(<-c.ChanAsynRet)
