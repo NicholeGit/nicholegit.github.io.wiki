@@ -162,6 +162,7 @@ func (m *Module)Run(closeSig chan bool) {
 	
 }
 ```
+*******************************************
 #### chanrpc
 用于 goroutine 之间通讯。channel的rpc操作
 - 使用方式
