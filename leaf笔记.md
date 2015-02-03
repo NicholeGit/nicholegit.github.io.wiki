@@ -4,28 +4,83 @@
 #### 总结
 - 网络分 2 层，第一层把消息解析出一个一个的消息包，就是 msg 这一层，更高层就是把每个消息解析成具体的逻辑上使用的对象，就是 protobuf 或者 json 了
 
+#### go
+- 注意这个包为了避免与golang中的关键字`go`冲突，包名叫`g`。
+这个包解决go func() { ... } 函数被执行完，我们是不知道的，但是有 Go 就可以知道。实际上，具体的用途是，我们在一个模块中，存在某一些非常耗时间的工作，比如说用户上线，需要先读取数据库，然后通知模块，等等，这一些，我们就可以通过 Go 来异步完成，然后最后得到完成的通知。
+例如：
+```text```
+    Go(func() {
+      // 读取数据库
+      // 通知模块 A,并且等待 A 回复
+      // 通知 B 并等待
+    }, func() {
+      // 这里，Go 异步调用执行完成了
+      // 用户登录成功了
+    })
+```
+使用：
+```go```
+	d.Go(func() {
+		fmt.Println("1 + 1 = ?")
+		res = 1 + 1
+	}, func() {
+		fmt.Println(res)
+	})		//第一个函数在新的goroutine中运行
+
+	d.Cb(<-d.ChanCb)	//当第一个函数运行完成后d.ChanCb得到相应，处理第二个函数
+    
+    d.Close()	//运行chanCb（channel）中所有函数
+```
+******************************************
+#### timer
+- 一个定时包，到达定时时间后，在主goroutine中调用(<-d.ChanTimer).Cb()来处理定时函数。
+使用：
+```go```
+	d := timer.NewDispatcher(10)  //设置多个定时器
+
+	// timer 1
+	d.AfterFunc(1, func() {
+		fmt.Println("My name is Leaf")
+	})
+
+	// timer 2
+	t := d.AfterFunc(1, func() {
+		fmt.Println("will not print")
+	})
+	t.Stop()	//停止一个定时器
+
+	// dispatch
+	(<-d.ChanTimer).Cb()
+```
+******************************************
 #### recordfile
-读配置文件
-tag为“index”为索引，可以设置多个索引，然后按顺序给结构体赋值
+- 读配置文件
+tag为“index”为索引，可以设置多个索引（每个索引之间相互独立），然后按顺序给结构体赋值。支持数字、字符串、数组、嵌套数组、变长数组、结构体类型。
 例如
 ```go```
-    type Record struct {
-            // index 0
-            IndexInt int "index"
-            Number   int32
-            // index 1
-            IndexStr string "index"
-            Str      string
-    }
+	type Record struct {
+		// index 0
+		IndexInt int "index"
+		// index 1
+		IndexStr string "index"
+		_Number  int32
+		Str      string
+		Arr1     [2]int
+		Arr2     [3][2]int
+		Arr3     []int
+		St       struct {
+			Name string "name"
+			Num  int    "num"
+		}
+	}
 ```
 配置文件如下:
 ```text```
-数字索引	数字类型	字符串索引	字符串类型
-1	0	one	knife
-2	0	two	cat
-3	0	three	book
+数字索引	字符串索引	数字类型	字符串类型	数组类型	嵌套数组	变长数组	结构体类型
+1	one	0	knife	[1, 2]	[[0,1], [1,2], [2,3]]	[1, 2, 3]	{"name": "name5566", "num": 1}
+2	two	0	cat	[3, 4]	[[1,2], [2,3], [3,4]]	[4, 5]	{"name": "name5566", "num": 2}
+3	three	0	book	[5, 6]	[[2,3], [3,4], [4,5]]	[6]	{"name": "name5566", "num": 3}
 ```
-
 ******************************************
 #### TCP
 - server
@@ -82,7 +137,6 @@ tag为“index”为索引，可以设置多个索引，然后按顺序给结构
 			return []interface{}{num1, num2, num2+num1}
 		})
 ```
-详细实例[example_test.go](https://github.com/name5566/leaf/blob/master/util/example_test.go)
 * 定义
 ```go```
 	var R = util.NewCallRouter(10000)
@@ -112,5 +166,13 @@ tag为“index”为索引，可以设置多个索引，然后按顺序给结构
 ```go```
 	echo.R.Call0("echo", a.conn, data)
 ```
+
+
+chanrpcserver 是外面传进来的。用于其他模块和它通讯的。
+skeleton 管理了 leaf 的各个组建，但是实际上，某个模块可能值需要其中一个组建。这时候就可以设置 GoLen = 0 表示不用 Go，设置 TimerDispatcherLen = 0 表示不用 timer 设置 ChanRPCServer = nil 表示不用chanrpcserver
+ChanRPCServer 和 server 是同一个东西。
+server 内部使用。
+
+
 
 ***
