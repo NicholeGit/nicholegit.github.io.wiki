@@ -129,60 +129,166 @@ tag为“index”为索引，可以设置多个索引（每个索引之间相互
             Run(closeSig chan bool)
         }
 ```
+- Skeleton
+管理了 leaf 的各个组建，一般每个module都需要一个`Skeleton`。但是实际上，某个模块可能值需要其中一个组建。这时候就可以设置 GoLen = 0 表示不用 Go，设置 TimerDispatcherLen = 0 表示不用 timer 设置 ChanRPCServer = nil 表示不用chanrpcserver
 ```go```
 type Skeleton struct {
-	GoLen              int
-	TimerDispatcherLen int
-	ChanRPCServer      *chanrpc.Server
+	GoLen              int   //GoLen = 0 表示不用 Go
+	TimerDispatcherLen int   //TimerDispatcherLen = 0 表示不用 timer
+	ChanRPCServer      *chanrpc.Server //ChanRPCServer 和 server 是同一个东西。
 	g                  *g.Go
 	dispatcher         *timer.Dispatcher
-	server             *chanrpc.Server
+	server             *chanrpc.Server //内部使用
 }
 ```
-
-chanrpcserver 是外面传进来的。用于其他模块和它通讯的。
-skeleton 管理了 leaf 的各个组建，但是实际上，某个模块可能值需要其中一个组建。这时候就可以设置 GoLen = 0 表示不用 Go，设置 TimerDispatcherLen = 0 表示不用 timer 设置 ChanRPCServer = nil 表示不用chanrpcserver
-ChanRPCServer 和 server 是同一个东西。
-server 内部使用。
-
-
-#### 通过这样来建立channel来进行传值
-- callrouter 是用于 goroutine 之间通讯。函数可以多参数返回 比如
+module调用如下：
 ```go```
-		r.Def("add", func(args []interface{}) []interface{} {
-			num1 := args[0].(int)
-			num2 := args[1].(int)
-			return []interface{}{num1, num2, num2+num1}
+var skeleton *module.Skeleton
+
+type Module struct {
+}
+
+func (m *Module) OnInit() {
+	skeleton = &module.Skeleton{
+		GoLen: config.GoLen,
+		TimerDispatcherLen:config.TimerDispatcherLen,
+		ChanRPCServer:user.ChanRPCServer
+	}
+	skeleton.Init()
+}
+
+func (m *Module)Run(closeSig chan bool) {
+	skeleton.Run(closeSig)
+	
+}
+```
+#### chanrpc
+用于 goroutine 之间通讯。channel的rpc操作
+- 常用函数
+```go```
+func Example() {
+	s := chanrpc.NewServer(10)
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+
+	// goroutine 1
+	go func() {
+
+		s.Register("f0", func(args []interface{}) {
+
 		})
-```
-* 定义
-```go```
-	var R = util.NewCallRouter(10000)
-```
-* 设置处理函数
-```go```
-	echo.R.Def("echo", func(args []interface{}) {
-		conn := args[0].(*network.TCPConn)
-		data := args[1].([]byte)
-		conn.WriteMsg(data)
-	})
-```
-* 在run中处理
-```go```
-	func (m *Module) Run(closeSig chan bool) {
+
+		s.Register("f1", func(args []interface{}) interface{} {
+			return 1
+		})
+
+		s.Register("fn", func(args []interface{}) []interface{} {
+			return []interface{}{1, 2, 3}
+		})
+
+		s.Register("add", func(args []interface{}) interface{} {
+			n1 := args[0].(int)
+			n2 := args[1].(int)
+			return n1 + n2
+		})
+
+		wg.Done()
+
 		for {
-			select {
-			case <-closeSig:
-				return
-			case ci := <-echo.R.Chan():
-				echo.R.Route(ci)
+			err := s.Exec(<-s.ChanCall)
+			if err != nil {
+				fmt.Println(err)
 			}
 		}
-	}
-```
-* 别的模块调用
-```go```
-	echo.R.Call0("echo", a.conn, data)
+	}()
+
+	wg.Wait()
+	wg.Add(1)
+
+	// goroutine 2
+	go func() {
+		c := s.Open(10)
+
+		// sync
+		err := c.Call0("f0")
+		if err != nil {
+			fmt.Println(err)
+		}
+
+		r1, err := c.Call1("f1")
+		if err != nil {
+			fmt.Println(err)
+		} else {
+			fmt.Println(r1)
+		}
+
+		rn, err := c.CallN("fn")
+		if err != nil {
+			fmt.Println(err)
+		} else {
+			fmt.Println(rn[0], rn[1], rn[2])
+		}
+
+		ra, err := c.Call1("add", 1, 2)
+		if err != nil {
+			fmt.Println(err)
+		} else {
+			fmt.Println(ra)
+		}
+
+		// asyn
+		c.AsynCall("f0", func(err error) {
+			if err != nil {
+				fmt.Println(err)
+			}
+		})
+
+		c.AsynCall("f1", func(ret interface{}, err error) {
+			if err != nil {
+				fmt.Println(err)
+			} else {
+				fmt.Println(ret)
+			}
+		})
+
+		c.AsynCall("fn", func(ret []interface{}, err error) {
+			if err != nil {
+				fmt.Println(err)
+			} else {
+				fmt.Println(ret[0], ret[1], ret[2])
+			}
+		})
+
+		c.AsynCall("add", 1, 2, func(ret interface{}, err error) {
+			if err != nil {
+				fmt.Println(err)
+			} else {
+				fmt.Println(ret)
+			}
+		})
+
+		c.Cb(<-c.ChanAsynRet)
+		c.Cb(<-c.ChanAsynRet)
+		c.Cb(<-c.ChanAsynRet)
+		c.Cb(<-c.ChanAsynRet)
+
+		// go
+		c.Go("f0")
+
+		wg.Done()
+	}()
+
+	wg.Wait()
+
+	// Output:
+	// 1
+	// 1 2 3
+	// 3
+	// 1
+	// 1 2 3
+	// 3
+}
 ```
 
 
