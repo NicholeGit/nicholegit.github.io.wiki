@@ -104,21 +104,34 @@ tag为“index”为索引，可以设置多个索引（每个索引之间相互
 	4. Run必须是一个for在里面做消息循环
 ```go```
     func (a *Agent) Run() {
-            for {
-                data, err := a.conn.ReadMsg()
+    		for {
+                // read
+                data, err := a.ReadMsg()
                 if err != nil {
-                    log.Debug("Network error: %v", err)
                     break
                 }
 
-                // dispatch the msg
-                echo.R.Call0("echo", a.conn, data)
-            }
-}
+                // echo
+                err = a.WriteMsg(data)
+                if err != nil {
+                    break
+                }
+       	 }
+    }
 ```
 - client
 	1. 与server使用差不多，但是内部实现的时候多了一个dial（主动链接服务器）。
-
+******************************************
+#### protobuf
+协议解析和路由
+```go```
+func (p *Processor) Register(msg proto.Message) // 注册消息
+func (p *Processor) SetRouter(msg proto.Message, msgRouter *chanrpc.Server) // 设置路由  msgRouter用于rpc调用，与模块绑定
+func (p *Processor) SetHandler(msg proto.Message, msgHandler MsgHandler) // 设置处理者
+func (p *Processor) Route(msg proto.Message, userData interface{}) error // 消息路由
+func (p *Processor) Unmarshal(data []byte) (proto.Message, error)
+func (p *Processor) Marshal(msg proto.Message) (id []byte, data []byte, err error) 
+```
 ******************************************
 #### Module
 作为一个Module必须实现这个接口，然后每个module都会作为一个goroutine运行
@@ -141,26 +154,26 @@ type Skeleton struct {
 	server             *chanrpc.Server //内部使用
 }
 ```
-module调用如下：
+ module调用如下
+
 ```go```
-var skeleton *module.Skeleton
+    var skeleton *module.Skeleton
 
-type Module struct {
-}
+    type Module struct {
+    }
 
-func (m *Module) OnInit() {
-	skeleton = &module.Skeleton{
-		GoLen: config.GoLen,
-		TimerDispatcherLen:config.TimerDispatcherLen,
-		ChanRPCServer:user.ChanRPCServer
-	}
-	skeleton.Init()
-}
+    func (m *Module) OnInit() {
+        skeleton = &module.Skeleton{
+            GoLen: config.GoLen,
+            TimerDispatcherLen:config.TimerDispatcherLen,
+            ChanRPCServer:user.ChanRPCServer
+        }
+        skeleton.Init()
+    }
 
-func (m *Module)Run(closeSig chan bool) {
-	skeleton.Run(closeSig)
-	
-}
+    func (m *Module)Run(closeSig chan bool) {
+        skeleton.Run(closeSig)
+    }
 ```
 *******************************************
 #### chanrpc
