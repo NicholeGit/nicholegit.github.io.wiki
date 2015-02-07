@@ -80,8 +80,8 @@
 ```
 
 #### bufferPool内存池
-里面大量使用atomic方法。
-还带了统计pool使用情况功能PoolState。（这个习惯值得学习）
+- 里面大量使用atomic方法。
+- 还带了统计pool使用情况功能PoolState。（这个习惯值得学习）
 
 # 总结
 - 对channel的应用
